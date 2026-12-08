@@ -133,6 +133,12 @@ def predict_page(models, scores, data, soh_bounds, rul_bundle):
                             stat, value=float(sample[feature]), step=0.001,
                             format="%.3f", key=feature,
                         ))
+            actual_soh = st.number_input(
+                "Measured SoH (%) · optional",
+                min_value=0.0, value=None, step=0.1, format="%.2f",
+                key="measured_soh",
+                help="Enter the measured SoH for the same cycle as the sensor readings.",
+            )
             st.form_submit_button("Predict Battery SoH", type="primary", width="stretch")
 
     with result:
@@ -177,12 +183,11 @@ def predict_page(models, scores, data, soh_bounds, rul_bundle):
                   <b>Test MAE:</b> {mae:.2f} percentage points on {TEST_BATTERY}</div>
             """)
 
-            capacity_loss_pct = max(0.0, 100.0 - estimate)
-            st.metric(
-                "Capacity loss coefficient",
-                f"{capacity_loss_pct / 100:.3f} ({capacity_loss_pct:.1f}%)",
-                help="Fraction of rated capacity lost. The calculation uses estimated SoH and has a lower limit of zero.",
-            )
+            actual_source = "Measured SoH entered above."
+            if actual_soh is None and values == sample[FEATURES].tolist():
+                actual_soh = float(sample[TARGET])
+                actual_source = f"Recorded SoH for training cell {sample[BATTERY]}, cycle {sample[CYCLE]}."
+            show_soh_comparison(estimate, actual_soh, actual_source)
 
             st.caption("Health bands are display categories based on estimated SoH.")
             if selected == "Linear Regression":
@@ -196,6 +201,29 @@ def predict_page(models, scores, data, soh_bounds, rul_bundle):
                     f"Exploratory RUL estimate. Battery-held-out validation MAE averaged "
                     f"{rul_errors.mean():.1f} cycles across three cells. The estimate applies before end of life."
                 )
+
+
+def capacity_loss_label(soh):
+    loss_pct = max(0.0, 100.0 - soh)
+    return f"{loss_pct / 100:.3f} ({loss_pct:.1f}%)"
+
+
+def show_soh_comparison(estimate, actual_soh, actual_source):
+    if actual_soh is None:
+        st.metric("Capacity loss coefficient", capacity_loss_label(estimate))
+        st.caption("Enter measured SoH for this cycle to compare it with the prediction.")
+        return
+
+    st.markdown("**Prediction vs Actual**")
+    st.table(
+        pd.DataFrame({
+            "Metric": ["SoH", "Capacity loss coefficient"],
+            "Predicted": [f"{estimate:.2f}%", capacity_loss_label(estimate)],
+            "Actual": [f"{actual_soh:.2f}%", capacity_loss_label(actual_soh)],
+        }),
+        hide_index=True,
+    )
+    st.caption(f"Absolute SoH error: {abs(estimate - actual_soh):.2f} percentage points. {actual_source}")
 
 
 def dashboard_page(data, models, scores, soh_bounds):
