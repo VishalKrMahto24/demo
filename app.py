@@ -177,6 +177,13 @@ def predict_page(models, scores, data, soh_bounds, rul_bundle):
                   <b>Test MAE:</b> {mae:.2f} percentage points on {TEST_BATTERY}</div>
             """)
 
+            capacity_loss_pct = max(0.0, 100.0 - estimate)
+            st.metric(
+                "Capacity loss coefficient",
+                f"{capacity_loss_pct / 100:.3f} ({capacity_loss_pct:.1f}%)",
+                help="Fraction of rated capacity lost. The calculation uses estimated SoH and has a lower limit of zero.",
+            )
+
             st.caption("Health bands are display categories based on estimated SoH.")
             if selected == "Linear Regression":
                 st.caption("Linear Regression estimates have a 100% upper limit.")
