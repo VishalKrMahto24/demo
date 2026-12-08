@@ -20,6 +20,48 @@ ORANGE = "#ef801c"
 PREDICTED = "Predicted SoH"
 ACTUAL = "Actual SoH"
 
+MOBILE_NAV_CSS = """
+.mobile-nav { display: none; }
+@media (max-width: 768px), (pointer: coarse) {
+    .mobile-nav { display: block; margin-bottom: 0.9rem; }
+    .mobile-nav summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 44px;
+        padding: 0.5rem 0.9rem;
+        border-radius: 9px;
+        background: #065fd8;
+        color: #fff;
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+        list-style: none;
+    }
+    .mobile-nav summary::-webkit-details-marker { display: none; }
+    .mobile-nav summary:focus-visible, .mobile-nav a:focus-visible {
+        outline: 3px solid #0b2d65;
+        outline-offset: 3px;
+    }
+    .mobile-nav summary .menu-indicator { width: 0.55rem; height: 0.55rem;
+        border: solid currentColor; border-width: 0 2px 2px 0;
+        transform: rotate(45deg); margin: 0 0.15rem 0.25rem 0.7rem;
+    }
+    .mobile-nav[open] summary .menu-indicator {
+        transform: rotate(225deg); margin-bottom: 0;
+    }
+    .mobile-nav nav {
+        border: 1px solid #cfdaeb;
+        border-radius: 9px;
+        background: #fff;
+        padding: 0.35rem;
+        margin-top: 0.4rem;
+    }
+    .mobile-nav nav a:not(.selected) { color: #0b1a3b; }
+    .mobile-nav nav a:not(.selected):hover { background: #e4efff; }
+}
+"""
+
 
 @st.cache_data
 def read_dataset():
@@ -69,13 +111,27 @@ def sidebar(page):
     else:
         title = "Battery SoH<small>Machine Learning Project</small>"
         icon = "<b class='battery-icon'>▥</b>"
+    with st.sidebar:
+        st.html(f'<div class="brand">{icon}<div>{title}</div></div>{navigation_links(page)}')
+
+
+def navigation_links(page):
     links = "".join(
         f'<a href="?page={key}" class="{"selected" if key == page else ""}" '
-        f'target="_self"{" aria-current=page" if key == page else ""}><span>{symbol}</span>{label}</a>'
+        f'target="_self"{" aria-current=page" if key == page else ""}><span aria-hidden="true">'
+        f'{symbol}</span>{label}</a>'
         for key, (symbol, label) in PAGES.items()
     )
-    with st.sidebar:
-        st.html(f'<div class="brand">{icon}<div>{title}</div></div><nav>{links}</nav>')
+    return f'<nav aria-label="Battery estimator pages">{links}</nav>'
+
+
+def mobile_navigation(page):
+    return (
+        '<details class="mobile-nav">'
+        '<summary><span><span aria-hidden="true">☰</span> Menu</span>'
+        '<span class="menu-indicator" aria-hidden="true"></span></summary>'
+        f'{navigation_links(page)}</details>'
+    )
 
 
 def predict_page(models, scores, data, soh_bounds, rul_bundle):
@@ -275,7 +331,11 @@ def main():
     page = st.query_params.get("page", "predict")
     if page not in PAGES:
         page = "predict"
-    st.html(f'<div id="page-{page}" hidden></div><style>{(ROOT / "style.css").read_text()}</style>')
+    styles = (ROOT / "style.css").read_text()
+    st.html(
+        f'<div id="page-{page}" hidden></div><style>{styles}{MOBILE_NAV_CSS}</style>'
+        f'{mobile_navigation(page)}'
+    )
     sidebar(page)
     data = read_dataset()
     (models, scores, test, parameters, soh_bounds), rul_bundle = fit_models(data)
